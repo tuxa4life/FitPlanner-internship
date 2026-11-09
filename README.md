@@ -128,6 +128,5 @@
  - https://localhost:7267
  - http://localhost:5165
 
- - Health check: `GET https://localhost:7267/api/health`
- - OpenAPI სპეციფიკაცია (Development): `https://localhost:7267/openapi/v1.json`
- - Swagger UI (Development): `https://localhost:7267/swagger/index.html`
+Health check: `GET https://localhost:7267/api/health` <br>
+Swagger UI (Development): `https://localhost:7267/swagger/index.html`
