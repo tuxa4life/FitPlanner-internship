@@ -130,3 +130,62 @@
 
 Health check: `GET https://localhost:7267/api/health` <br>
 Swagger UI (Development): `https://localhost:7267/swagger/index.html`
+
+## 7. მონაცემთა ბაზის გამართვა (SQL Server + EF Core)
+
+### წინაპირობები
+
+- **SQL Server LocalDB** — ყენდება Visual Studio-ს "ASP.NET and web development" workload-თან ერთად. შემოწმება:
+  ```bash
+  sqllocaldb info
+  ```
+  სიაში უნდა ჩანდეს `MSSQLLocalDB`. თუ Instance არ არსებობს: `sqllocaldb create MSSQLLocalDB -s`
+- **dotnet-ef** — პროექტში დამაგრებულია, როგორც local tool (`dotnet-tools.json`). დასაყენებლად:
+  ```bash
+  dotnet tool restore
+  ```
+
+### Connection String
+
+Connection String განთავსებულია `appsettings.json`-ში (`ConnectionStrings:DefaultConnection`) და იყენებს Windows Authentication-ს (`Integrated Security=True`), ამიტომ პაროლს არ შეიცავს.
+
+თუ სხვა SQL Server-ს იყენებ, რომელსაც მომხმარებელი და პაროლი სჭირდება, Connection String **არ** ჩაწერო `appsettings.json`-ში — გამოიყენე User Secrets:
+
+```bash
+dotnet user-secrets init
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=...;Database=FitPlannerDB;User Id=...;Password=...;TrustServerCertificate=True"
+```
+
+### Migration-ის გაშვება
+
+ბაზის შექმნა / უახლეს Migration-მდე განახლება:
+
+```bash
+dotnet ef database update
+```
+
+ეს შექმნის `FitPlannerDB` ბაზას და მასში `UserProfiles` ცხრილს.
+
+### ახალი Migration-ის შექმნა
+
+მოდელის (Entity) ან `FitPlannerDbContext`-ის ცვლილების შემდეგ:
+
+```bash
+dotnet ef migrations add <MigrationName>
+dotnet ef database update
+```
+
+- `migrations add` — ქმნის Migration ფაილს `Migrations/` საქაღალდეში (ბაზას არ ეხება);
+- `database update` — ასრულებს Migration-ს მონაცემთა ბაზაზე.
+
+ბოლო, ჯერ გამოუყენებელი Migration-ის წაშლა: `dotnet ef migrations remove`
+
+### შემოწმება
+
+Visual Studio-ში: **View → SQL Server Object Explorer → (localdb)\MSSQLLocalDB → Databases → FitPlannerDB → Tables → dbo.UserProfiles**
+
+ან ბრძანებით:
+
+```bash
+sqlcmd -S "(localdb)\MSSQLLocalDB" -d FitPlannerDB -Q "SELECT COLUMN_NAME, DATA_TYPE, IS_NULLABLE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'UserProfiles'"
+```
