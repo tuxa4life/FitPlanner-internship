@@ -149,13 +149,6 @@ Swagger UI (Development): `https://localhost:7267/swagger/index.html`
 
 Connection String განთავსებულია `appsettings.json`-ში (`ConnectionStrings:DefaultConnection`) და იყენებს Windows Authentication-ს (`Integrated Security=True`), ამიტომ პაროლს არ შეიცავს.
 
-თუ სხვა SQL Server-ს იყენებ, რომელსაც მომხმარებელი და პაროლი სჭირდება, Connection String **არ** ჩაწერო `appsettings.json`-ში — გამოიყენე User Secrets:
-
-```bash
-dotnet user-secrets init
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=...;Database=FitPlannerDB;User Id=...;Password=...;TrustServerCertificate=True"
-```
-
 ### Migration-ის გაშვება
 
 ბაზის შექმნა / უახლეს Migration-მდე განახლება:
@@ -179,13 +172,3 @@ dotnet ef database update
 - `database update` — ასრულებს Migration-ს მონაცემთა ბაზაზე.
 
 ბოლო, ჯერ გამოუყენებელი Migration-ის წაშლა: `dotnet ef migrations remove`
-
-### შემოწმება
-
-Visual Studio-ში: **View → SQL Server Object Explorer → (localdb)\MSSQLLocalDB → Databases → FitPlannerDB → Tables → dbo.UserProfiles**
-
-ან ბრძანებით:
-
-```bash
-sqlcmd -S "(localdb)\MSSQLLocalDB" -d FitPlannerDB -Q "SELECT COLUMN_NAME, DATA_TYPE, IS_NULLABLE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'UserProfiles'"
-```
