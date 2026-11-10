@@ -1,6 +1,6 @@
 @FitPlanner.Api_HostAddress = http://localhost:5165
 
-GET {{FitPlanner.Api_HostAddress}}/weatherforecast/
+GET {{FitPlanner.Api_HostAddress}}/api/health
 Accept: application/json
 
 ###
