@@ -25,11 +25,11 @@ namespace FitPlanner.Api.Controllers
             {
                 Id = Guid.NewGuid(),
                 DisplayName = request.DisplayName,
-                DateOfBirth = request.DateOfBirth,
+                DateOfBirth = request.DateOfBirth!.Value,
                 HeightCm = request.HeightCm,
                 WeightKg = request.WeightKg,
                 ActivityLevel = request.ActivityLevel,
-                BodyFatPercentage = null 
+                BodyFatPercentage = request.BodyFatPercentage
             };
 
             _dbContext.UserProfiles.Add(new UserProfile
@@ -40,7 +40,7 @@ namespace FitPlanner.Api.Controllers
                 HeightCm = response.HeightCm,
                 WeightKg = response.WeightKg,
                 ActivityLevel = response.ActivityLevel,
-                BodyFatPercentage = null
+                BodyFatPercentage = response.BodyFatPercentage
             });
 
             _dbContext.SaveChanges();
