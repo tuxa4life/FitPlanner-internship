@@ -25,7 +25,7 @@ namespace FitPlanner.Api.Controllers
             {
                 Id = Guid.NewGuid(),
                 DisplayName = request.DisplayName,
-                DateOfBirth = DateOnly.FromDateTime(DateTime.Today.AddYears(-25)),
+                DateOfBirth = request.DateOfBirth,
                 HeightCm = request.HeightCm,
                 WeightKg = request.WeightKg,
                 ActivityLevel = request.ActivityLevel,
