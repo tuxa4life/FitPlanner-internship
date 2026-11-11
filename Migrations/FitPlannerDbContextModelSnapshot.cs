@@ -44,6 +44,9 @@ namespace FitPlanner.Api.Migrations
                     b.Property<decimal>("HeightCm")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<string>("Number")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<decimal>("WeightKg")
                         .HasColumnType("decimal(18,2)");
 
