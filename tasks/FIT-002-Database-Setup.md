@@ -52,16 +52,15 @@ FitPlanner-ს მომავალში უნდა შეეძლოს �
 6. `Migrations` ფაილები შეინახე Repository-ში.
 
 ## Acceptance Criteria
-
-- [ ] ASP.NET Core API კვლავ უშეცდომოდ იბილდება და ეშვება.
-- [ ] SQL Server-თან დაკავშირება მუშაობს ლოკალურად.
-- [ ] `UserProfile` და `ActivityLevel` აღწერილია შეთანხმებული ტიპებით.
-- [ ] DbContext რეგისტრირებულია Dependency Injection-ში.
-- [ ] პირველი Migration წარმატებით შესრულდა.
-- [ ] SQL Server-ში ჩანს `UserProfiles` ცხრილი, `Id` არის Primary Key.
-- [ ] `BodyFatPercentage` მონაცემთა ბაზაში nullable ველია.
-- [ ] Git-ში არ მოხვედრილა პაროლები ან სხვა საიდუმლო მონაცემები.
-- [ ] README-ში აღწერილია ლოკალური მონაცემთა ბაზის გამართვისა და Migration-ის გაშვების ნაბიჯები.
+- [x] ASP.NET Core API კვლავ უშეცდომოდ იბილდება და ეშვება.
+- [x] SQL Server-თან დაკავშირება მუშაობს ლოკალურად.
+- [x] `UserProfile` და `ActivityLevel` აღწერილია შეთანხმებული ტიპებით.
+- [x] DbContext რეგისტრირებულია Dependency Injection-ში.
+- [x] პირველი Migration წარმატებით შესრულდა.
+- [x] SQL Server-ში ჩანს `UserProfiles` ცხრილი, `Id` არის Primary Key.
+- [x] `BodyFatPercentage` მონაცემთა ბაზაში nullable ველია.
+- [x] Git-ში არ მოხვედრილა პაროლები ან სხვა საიდუმლო მონაცემები.
+- [x] README-ში აღწერილია ლოკალური მონაცემთა ბაზის გამართვისა და Migration-ის გაშვების ნაბიჯები.
 
 ## კითხვები Code Review-სთვის
 
