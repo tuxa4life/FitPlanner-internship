@@ -21,7 +21,7 @@ namespace FitPlanner.Api.Controllers
         [EndpointSummary("Create a new user profile.")]
         public IActionResult CreateUserProfile([FromBody] CreateUserProfileRequest request)
         {
-            UserProfileResponse response = new UserProfileResponse
+            var userProfile = new UserProfile
             {
                 Id = Guid.NewGuid(),
                 DisplayName = request.DisplayName,
@@ -32,18 +32,10 @@ namespace FitPlanner.Api.Controllers
                 BodyFatPercentage = request.BodyFatPercentage
             };
 
-            _dbContext.UserProfiles.Add(new UserProfile
-            {
-                Id = response.Id,
-                DisplayName = response.DisplayName,
-                DateOfBirth = response.DateOfBirth,
-                HeightCm = response.HeightCm,
-                WeightKg = response.WeightKg,
-                ActivityLevel = response.ActivityLevel,
-                BodyFatPercentage = response.BodyFatPercentage
-            });
-
+            _dbContext.UserProfiles.Add(userProfile);
             _dbContext.SaveChanges();
+
+            var response = ToResponse(userProfile);
             return CreatedAtAction(nameof(GetUserProfile), new { id = response.Id }, response);
         }
 
@@ -52,21 +44,20 @@ namespace FitPlanner.Api.Controllers
         public IActionResult GetUserProfile(Guid id)
         {
             var userProfile = _dbContext.UserProfiles.Find(id);
-            if (userProfile == null)
-            {
-                return NotFound();
-            }
-            var response = new UserProfileResponse
-            {
-                Id = userProfile.Id,
-                DisplayName = userProfile.DisplayName,
-                DateOfBirth = userProfile.DateOfBirth,
-                HeightCm = userProfile.HeightCm,
-                WeightKg = userProfile.WeightKg,
-                ActivityLevel = userProfile.ActivityLevel,
-                BodyFatPercentage = userProfile.BodyFatPercentage
-            };
-            return Ok(response);
+            if (userProfile == null) return NotFound();
+
+            return Ok(ToResponse(userProfile));
         }
+
+        private static UserProfileResponse ToResponse(UserProfile userProfile) => new()
+        {
+            Id = userProfile.Id,
+            DisplayName = userProfile.DisplayName,
+            DateOfBirth = userProfile.DateOfBirth,
+            HeightCm = userProfile.HeightCm,
+            WeightKg = userProfile.WeightKg,
+            ActivityLevel = userProfile.ActivityLevel,
+            BodyFatPercentage = userProfile.BodyFatPercentage
+        };
     }
 }
