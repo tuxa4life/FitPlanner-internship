@@ -49,6 +49,37 @@ namespace FitPlanner.Api.Controllers
             return Ok(ToResponse(userProfile));
         }
 
+        [HttpPut("{id}")]
+        [EndpointSummary("Update an existing user profile.")]
+        public IActionResult UpdateUserProfile(Guid id, [FromBody] UpdateUserProfileRequest request)
+        {
+            var userProfile = _dbContext.UserProfiles.SingleOrDefault(u => u.Id == id);
+            if (userProfile == null) return NotFound();
+
+            userProfile.DisplayName = request.DisplayName;
+            userProfile.DateOfBirth = request.DateOfBirth!.Value;
+            userProfile.HeightCm = request.HeightCm;
+            userProfile.WeightKg = request.WeightKg;
+            userProfile.ActivityLevel = request.ActivityLevel;
+            userProfile.BodyFatPercentage = request.BodyFatPercentage;
+
+            _dbContext.SaveChanges();
+            return NoContent();
+        }
+
+        [HttpDelete("{id}")]
+        [EndpointSummary("Delete a user profile by ID.")]
+        public IActionResult DeleteUserProfile(Guid id)
+        {
+            var userProfile = _dbContext.UserProfiles.SingleOrDefault(u => u.Id == id);
+            if (userProfile == null) return NotFound();
+
+            _dbContext.UserProfiles.Remove(userProfile);
+
+            _dbContext.SaveChanges();
+            return NoContent();
+        }
+
         private static UserProfileResponse ToResponse(UserProfile userProfile) => new()
         {
             Id = userProfile.Id,

@@ -172,3 +172,43 @@ dotnet ef database update
 - `database update` — ასრულებს Migration-ს მონაცემთა ბაზაზე.
 
 ბოლო, ჯერ გამოუყენებელი Migration-ის წაშლა: `dotnet ef migrations remove`
+
+## 8. API Usage
+
+Base URL: `https://localhost:7267` · ყველა Request/Response არის JSON.
+
+| Method | Endpoint | აღწერა | პასუხები |
+|---|---|---|---|
+| `POST` | `/api/profiles` | ახალი პროფილის შექმნა | `201 Created` (+ `Location` Header), `400 Bad Request` |
+| `GET` | `/api/profiles/{id}` | პროფილის მიღება ID-ით | `200 OK`, `404 Not Found` |
+| `PUT` | `/api/profiles/{id}` | პროფილის სრული განახლება | `204 No Content`, `400 Bad Request`, `404 Not Found` |
+| `DELETE` | `/api/profiles/{id}` | პროფილის წაშლა | `204 No Content`, `404 Not Found` |
+
+`{id}` არის პროფილის `Guid`, რომელსაც `POST` აბრუნებს.
+
+### Request Body (`POST` და `PUT`)
+
+```json
+{
+  "displayName": "Test User",
+  "dateOfBirth": "2001-05-15",
+  "heightCm": 180,
+  "weightKg": 82.5,
+  "activityLevel": 2,
+  "bodyFatPercentage": null
+}
+```
+
+| ველი | ტიპი | წესი |
+|---|---|---|
+| `displayName` | string | სავალდებულო, 2–100 სიმბოლო |
+| `dateOfBirth` | date (`YYYY-MM-DD`) | სავალდებულო, არ შეიძლება იყოს მომავალი თარიღი |
+| `heightCm` | number | 50–250 |
+| `weightKg` | number | 20–500 |
+| `activityLevel` | int | `0` Sedentary, `1` LightlyActive, `2` ModeratelyActive, `3` VeryActive |
+| `bodyFatPercentage` | number / `null` | არასავალდებულო; თუ მითითებულია, 0-ზე მეტი და 100-ზე ნაკლები |
+
+- `POST` და `PUT` ერთსა და იმავე ვალიდაციის წესებს იყენებენ.
+- `PUT` ახდენს **სრულ ჩანაცვლებას**: ყველა ველი უნდა გადაეცეს. გამოტოვებული ან `null` `bodyFatPercentage` ბაზაში `null`-ად შეინახება.
+- `Id` Request Body-დან არ იცვლება — გამოიყენება მხოლოდ URL-ში მითითებული `{id}`.
+- `GET` წარმატებისას აბრუნებს იგივე ველებს დამატებით `id`-თან ერთად.
