@@ -43,7 +43,7 @@ namespace FitPlanner.Api.Controllers
         [EndpointSummary("Get a user profile by ID.")]
         public IActionResult GetUserProfile(Guid id)
         {
-            var userProfile = _dbContext.UserProfiles.Find(id);
+            var userProfile = _dbContext.UserProfiles.SingleOrDefault(u => u.Id == id);
             if (userProfile == null) return NotFound();
 
             return Ok(ToResponse(userProfile));
