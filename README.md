@@ -118,11 +118,16 @@
 
 ## 6. Setup
  ```bash
- git clone <repo-url>
- cd FitPlanner.Api
+ git clone https://github.com/tuxa4life/FitPlanner-internship.git
+ cd FitPlanner-internship
  dotnet restore
+ dotnet tool restore
+ dotnet user-secrets set "Jwt:SigningKey" "<მინიმუმ 32 ბაიტიანი შემთხვევითი მნიშვნელობა>"
+ dotnet ef database update
  dotnet run --launch-profile https
  ```
+
+ `Jwt:SigningKey` სავალდებულოა — მის გარეშე (ან 32 ბაიტზე მოკლე მნიშვნელობით) API არ გაეშვება. Key ინახება მხოლოდ User Secrets-ში და **არასოდეს** Git-ში. არასაიდუმლო პარამეტრები (`Issuer`, `Audience`, `ExpirationMinutes`) არის `appsettings.json`-ში.
 
  API ხელმისაწვდომი იქნება:
  - https://localhost:7267
@@ -157,7 +162,10 @@ Connection String განთავსებულია `appsettings.json`-შ
 dotnet ef database update
 ```
 
-ეს შექმნის `FitPlannerDB` ბაზას და მასში `UserProfiles` ცხრილს.
+ეს შექმნის `FitPlannerDB` ბაზას და მასში `UserProfiles`, `WeightGoals` და Identity-ის (`AspNetUsers` და სხვა) ცხრილებს.
+
+- `AddProfileOwner` — `UserProfiles`-ს ამატებს nullable `ApplicationUserId` Foreign Key-ს და უნიკალურ ინდექსს არანულოვან მნიშვნელობებზე. ძველი, უმფლობელო პროფილები ბაზაში რჩება, მაგრამ API-დან მიუწვდომელია.
+- `AddWeightGoals` — ქმნის `WeightGoals` ცხრილს. Filtered Unique Index უზრუნველყოფს, რომ მომხმარებელს მაქსიმუმ ერთი `Active` მიზანი ჰქონდეს.
 
 ### ახალი Migration-ის შექმნა
 
@@ -177,16 +185,41 @@ dotnet ef database update
 
 Base URL: `https://localhost:7267` · ყველა Request/Response არის JSON.
 
-| Method | Endpoint | აღწერა | პასუხები |
-|---|---|---|---|
-| `POST` | `/api/profiles` | ახალი პროფილის შექმნა | `201 Created` (+ `Location` Header), `400 Bad Request` |
-| `GET` | `/api/profiles/{id}` | პროფილის მიღება ID-ით | `200 OK`, `404 Not Found` |
-| `PUT` | `/api/profiles/{id}` | პროფილის სრული განახლება | `204 No Content`, `400 Bad Request`, `404 Not Found` |
-| `DELETE` | `/api/profiles/{id}` | პროფილის წაშლა | `204 No Content`, `404 Not Found` |
+| Method | Endpoint | JWT | აღწერა | პასუხები |
+|---|---|:-:|---|---|
+| `GET` | `/api/health` | | API-ის მდგომარეობა | `200` |
+| `POST` | `/api/auth/register` | | ანგარიშის რეგისტრაცია | `201`, `400`, `409` |
+| `POST` | `/api/auth/login` | | შესვლა, JWT-ის მიღება | `200`, `400`, `401` |
+| `GET` | `/api/auth/me` | ✔ | მიმდინარე ანგარიში | `200`, `401`, `404` |
+| `POST` | `/api/profiles/me` | ✔ | საკუთარი პროფილის შექმნა | `201`, `400`, `401`, `409` |
+| `GET` | `/api/profiles/me` | ✔ | საკუთარი პროფილის ნახვა | `200`, `401`, `404` |
+| `PUT` | `/api/profiles/me` | ✔ | საკუთარი პროფილის სრული განახლება | `204`, `400`, `401`, `404` |
+| `DELETE` | `/api/profiles/me` | ✔ | საკუთარი პროფილის წაშლა | `204`, `401`, `404` |
+| `GET` | `/api/health-metrics/me/bmi` | ✔ | BMI-ის გამოთვლა | `200`, `401`, `404`, `409` |
+| `GET` | `/api/health-metrics/me/ffmi` | ✔ | FFMI-ის გამოთვლა | `200`, `401`, `404`, `409` |
+| `POST` | `/api/goals/me` | ✔ | წონის მიზნის შექმნა | `201`, `400`, `401`, `404`, `409`, `422` |
+| `GET` | `/api/goals/me` | ✔ | აქტიური მიზნის ნახვა | `200`, `401`, `404` |
+| `DELETE` | `/api/goals/me` | ✔ | აქტიური მიზნის გაუქმება | `204`, `401`, `404` |
 
-`{id}` არის პროფილის `Guid`, რომელსაც `POST` აბრუნებს.
+### 8.1 ანგარიში და ავტორიზაცია
 
-### Request Body (`POST` და `PUT`)
+```json
+{
+  "email": "intern.test@gmail.com",
+  "password": "TrainingPass123!",
+  "confirmPassword": "TrainingPass123!"
+}
+```
+
+- Email მიიღება მხოლოდ მხარდაჭერილი პროვაიდერებიდან (`gmail.com`, `outlook.com`, `mail.ru` და სხვა; სრული სია — `Validation/ValidateEmailAttribute.cs`).
+- პაროლი: მინიმუმ 8 სიმბოლო, დიდი და პატარა ასო, ციფრი და სპეციალური სიმბოლო. ბაზაში ინახება მხოლოდ Hash.
+- `login` იღებს `email`-სა და `password`-ს და აბრუნებს `accessToken`-ს, `tokenType`-სა და `expiresAtUtc`-ს. Token მოქმედებს 30 წუთი.
+- დაცულ Endpoint-ებზე გადაეცი Header: `Authorization: Bearer <access-token>`. Swagger UI-ში — ღილაკი **Authorize**.
+- შეზღუდვები: არ არის Refresh Token, Logout / Token Revocation, Account Lockout და Rate Limiting. პროექტი განკუთვნილია ლოკალური სასწავლო გარემოსთვის.
+
+### 8.2 პროფილი
+
+`POST` და `PUT` Request Body:
 
 ```json
 {
@@ -202,13 +235,52 @@ Base URL: `https://localhost:7267` · ყველა Request/Response არი
 | ველი | ტიპი | წესი |
 |---|---|---|
 | `displayName` | string | სავალდებულო, 2–100 სიმბოლო |
-| `dateOfBirth` | date (`YYYY-MM-DD`) | სავალდებულო, არ შეიძლება იყოს მომავალი თარიღი |
-| `heightCm` | number | 50–250 |
-| `weightKg` | number | 20–500 |
+| `dateOfBirth` | date (`YYYY-MM-DD`) | სავალდებულო, ასაკი 13–105 წელი |
+| `heightCm` | number | 50–250, მაქსიმუმ 2 ათწილადი |
+| `weightKg` | number | 20–500, მაქსიმუმ 2 ათწილადი |
 | `activityLevel` | int | `0` Sedentary, `1` LightlyActive, `2` ModeratelyActive, `3` VeryActive |
-| `bodyFatPercentage` | number / `null` | არასავალდებულო; თუ მითითებულია, 0-ზე მეტი და 100-ზე ნაკლები |
+| `bodyFatPercentage` | number / `null` | არასავალდებულო; 0-ზე მეტი და 100-ზე ნაკლები. `null` ნიშნავს „უცნობია“ და არა 0%-ს |
 
-- `POST` და `PUT` ერთსა და იმავე ვალიდაციის წესებს იყენებენ.
-- `PUT` ახდენს **სრულ ჩანაცვლებას**: ყველა ველი უნდა გადაეცეს. გამოტოვებული ან `null` `bodyFatPercentage` ბაზაში `null`-ად შეინახება.
-- `Id` Request Body-დან არ იცვლება — გამოიყენება მხოლოდ URL-ში მითითებული `{id}`.
-- `GET` წარმატებისას აბრუნებს იგივე ველებს დამატებით `id`-თან ერთად.
+- მფლობელი განისაზღვრება **მხოლოდ** ვალიდირებული JWT-ით. Body-ში გადაცემული `id`, `ownerId`, `userId` და მსგავსი ველები იგნორირდება.
+- ერთ ანგარიშს მაქსიმუმ ერთი პროფილი აქვს; მეორის შექმნა აბრუნებს `409`-ს. ამას ბაზის უნიკალური ინდექსიც იცავს, ერთდროული მოთხოვნების დროსაც.
+- `PUT` ახდენს **სრულ ჩანაცვლებას**: გამოტოვებული `bodyFatPercentage` შეინახება `null`-ად. პროფილს არ ქმნის.
+- `DELETE` არის Hard Delete: იშლება მხოლოდ პროფილი; ანგარიში და წონის მიზნები რჩება. შემდეგ პროფილის ხელახლა შექმნა შესაძლებელია.
+- ძველი `/api/profiles` და `/api/profiles/{id}` Routes **წაშლილია**, რადგან `id`-ის ცოდნით სხვისი პროფილის ნახვა ან შეცვლა იყო შესაძლებელი.
+- თუ Token ვალიდურია, მაგრამ ანგარიში აღარ არსებობს, პროფილის, მაჩვენებლებისა და მიზნების Endpoint-ები აბრუნებს `401`-ს.
+
+### 8.3 BMI და FFMI
+
+ორივე მაჩვენებელი ყოველ მოთხოვნაზე თავიდან ითვლება მიმდინარე პროფილიდან და ბაზაში არ ინახება. შედეგი მრგვალდება 2 ათწილადამდე, კატეგორია კი დაუმრგვალებელი მნიშვნელობით დგინდება.
+
+- **BMI** = წონა (კგ) / სიმაღლე² (მ). კატეგორიები: `Underweight` (< 18.5), `HealthyWeight` (< 25), `Overweight` (< 30), `Obesity` (≥ 30). 20 წლამდე `category` არის `null`, რადგან ასაკობრივი შეფასება სხვა მეთოდს მოითხოვს. BMI არ არის დიაგნოზი და კუნთს, ცხიმსა და ძვალს ერთმანეთისგან ვერ განასხვავებს.
+- **FFMI** = უცხიმო მასა (კგ) / სიმაღლე² (მ). უცხიმო მასის გამოსათვლელად **აუცილებელია** `bodyFatPercentage`: მხოლოდ წონა და სიმაღლე არ აჩვენებს, მასის რა ნაწილია ცხიმი. თუ ის უცნობია, ბრუნდება `409` და კოდი `BODY_FAT_REQUIRED`.
+- FFMI-ის შეზღუდვა: ეს არის არანორმალიზებული მაჩვენებელი, რომლის სიზუსტე დამოკიდებულია მომხმარებლის მითითებულ ცხიმის პროცენტზე; სამედიცინო დასკვნისთვის არ გამოიყენება.
+- თუ ძველ ჩანაწერში წონა, სიმაღლე ან ცხიმის პროცენტი არაკორექტულია, ბრუნდება `409` და კოდი `INVALID_PROFILE_DATA`.
+
+### 8.4 წონის მიზანი
+
+```json
+{
+  "goalType": "LoseWeight",
+  "targetWeightKg": 86,
+  "targetDate": "2027-06-01"
+}
+```
+
+- `goalType`: `LoseWeight`, `GainWeight` ან `MaintainWeight` (დასაშვები სხვაობა ±0.1 კგ).
+- `targetDate` უნდა იყოს მიმდინარე **UTC** თარიღის შემდეგ.
+- საწყისი წონა პროფილიდან აიღება და ინახება სნეპშოტად: პროფილის შემდგომი ცვლილება მასზე არ მოქმედებს.
+- ერთდროულად მაქსიმუმ ერთი `Active` მიზანი შეიძლება არსებობდეს (`409`). `DELETE` მიზანს არ შლის, სტატუსს ცვლის `Cancelled`-ზე.
+- `422` და `AGE_RESTRICTED` — მომხმარებელი 20 წელზე უმცროსია.
+- `422` და `REQUIRES_REVIEW` — მიზანი **არ შეინახა**, რადგან საშუალო დაკლება აღემატება 0.9 კგ/კვირას, მომატება აღემატება 0.5 კგ/კვირას, ან დაკლების შემდეგ BMI 18.5-ზე ნაკლებია. პასუხი შეიცავს მიზეზებსა და გამოთვლილ მაჩვენებლებს. ზღვრები თავმოყრილია `Services/GoalPolicy.cs`-ში.
+
+> ეს წესები სასწავლო Product Policy-ია და არა სამედიცინო შეფასება. მიღებული მიზანი **არ ნიშნავს**, რომ ის კონკრეტული ადამიანისთვის უსაფრთხოა.
+
+## 9. ტესტები
+
+```bash
+dotnet test FitPlanner.Api.slnx
+```
+
+- `Services/` — Unit Test-ები გამოთვლებისა და ბიზნესწესებისთვის, ბაზის გარეშე.
+- `Integration/` — HTTP და Migration ტესტები. საჭიროებს LocalDB-ს; თითოეული გაშვება ქმნის დროებით `FitPlannerTests_*` ბაზას და ბოლოს შლის. `FitPlannerDB`-ს არ ეხება.
