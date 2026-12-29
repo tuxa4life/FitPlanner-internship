@@ -1,29 +1,44 @@
-﻿using FitPlanner.Api.DatabaseContext;
+using FitPlanner.Api.DatabaseContext;
 using FitPlanner.Api.DTOs;
 using FitPlanner.Api.Entities;
-using Microsoft.AspNetCore.Http;
+using FitPlanner.Api.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace FitPlanner.Api.Controllers
 {
-    [Route("api/profiles")]
+    [Authorize]
+    [Route("api/profiles/me")]
     [ApiController]
     public class UserProfileController : ControllerBase
     {
-        private readonly FitPlannerDbContext _dbContext;
+        private const string DuplicateProfileMessage = "You already have a profile.";
 
-        public UserProfileController(FitPlannerDbContext dbContext)
+        private readonly FitPlannerDbContext _dbContext;
+        private readonly ICurrentUserService _currentUser;
+
+        public UserProfileController(FitPlannerDbContext dbContext, ICurrentUserService currentUser)
         {
             _dbContext = dbContext;
+            _currentUser = currentUser;
         }
 
         [HttpPost]
-        [EndpointSummary("Create a new user profile.")]
-        public IActionResult CreateUserProfile([FromBody] CreateUserProfileRequest request)
+        [EndpointSummary("Create the current user's profile.")]
+        public async Task<IActionResult> CreateMyProfile([FromBody] CreateUserProfileRequest request)
         {
+            if (await _currentUser.GetUserIdAsync(User) is not Guid userId) return Unauthorized();
+
+            if (await _dbContext.UserProfiles.AnyAsync(p => p.ApplicationUserId == userId))
+            {
+                return Problem(DuplicateProfileMessage, statusCode: StatusCodes.Status409Conflict);
+            }
+
             var userProfile = new UserProfile
             {
                 Id = Guid.NewGuid(),
+                ApplicationUserId = userId,
                 DisplayName = request.DisplayName,
                 DateOfBirth = request.DateOfBirth!.Value,
                 HeightCm = request.HeightCm,
@@ -33,27 +48,38 @@ namespace FitPlanner.Api.Controllers
             };
 
             _dbContext.UserProfiles.Add(userProfile);
-            _dbContext.SaveChanges();
+            try
+            {
+                await _dbContext.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex) when (ex.IsUniqueViolation())
+            {
+                // A concurrent request created the profile after the check above.
+                return Problem(DuplicateProfileMessage, statusCode: StatusCodes.Status409Conflict);
+            }
 
-            var response = ToResponse(userProfile);
-            return CreatedAtAction(nameof(GetUserProfile), new { id = response.Id }, response);
+            return CreatedAtAction(nameof(GetMyProfile), ToResponse(userProfile));
         }
 
-        [HttpGet("{id}")]
-        [EndpointSummary("Get a user profile by ID.")]
-        public IActionResult GetUserProfile(Guid id)
+        [HttpGet]
+        [EndpointSummary("Get the current user's profile.")]
+        public async Task<IActionResult> GetMyProfile()
         {
-            var userProfile = _dbContext.UserProfiles.SingleOrDefault(u => u.Id == id);
+            if (await _currentUser.GetUserIdAsync(User) is not Guid userId) return Unauthorized();
+
+            var userProfile = await FindProfileAsync(userId);
             if (userProfile == null) return NotFound();
 
             return Ok(ToResponse(userProfile));
         }
 
-        [HttpPut("{id}")]
-        [EndpointSummary("Update an existing user profile.")]
-        public IActionResult UpdateUserProfile(Guid id, [FromBody] UpdateUserProfileRequest request)
+        [HttpPut]
+        [EndpointSummary("Update the current user's profile.")]
+        public async Task<IActionResult> UpdateMyProfile([FromBody] UpdateUserProfileRequest request)
         {
-            var userProfile = _dbContext.UserProfiles.SingleOrDefault(u => u.Id == id);
+            if (await _currentUser.GetUserIdAsync(User) is not Guid userId) return Unauthorized();
+
+            var userProfile = await FindProfileAsync(userId);
             if (userProfile == null) return NotFound();
 
             userProfile.DisplayName = request.DisplayName;
@@ -63,22 +89,27 @@ namespace FitPlanner.Api.Controllers
             userProfile.ActivityLevel = request.ActivityLevel;
             userProfile.BodyFatPercentage = request.BodyFatPercentage;
 
-            _dbContext.SaveChanges();
+            await _dbContext.SaveChangesAsync();
             return NoContent();
         }
 
-        [HttpDelete("{id}")]
-        [EndpointSummary("Delete a user profile by ID.")]
-        public IActionResult DeleteUserProfile(Guid id)
+        [HttpDelete]
+        [EndpointSummary("Delete the current user's profile. The account is kept.")]
+        public async Task<IActionResult> DeleteMyProfile()
         {
-            var userProfile = _dbContext.UserProfiles.SingleOrDefault(u => u.Id == id);
+            if (await _currentUser.GetUserIdAsync(User) is not Guid userId) return Unauthorized();
+
+            var userProfile = await FindProfileAsync(userId);
             if (userProfile == null) return NotFound();
 
             _dbContext.UserProfiles.Remove(userProfile);
 
-            _dbContext.SaveChanges();
+            await _dbContext.SaveChangesAsync();
             return NoContent();
         }
+
+        private Task<UserProfile?> FindProfileAsync(Guid userId) =>
+            _dbContext.UserProfiles.SingleOrDefaultAsync(p => p.ApplicationUserId == userId);
 
         private static UserProfileResponse ToResponse(UserProfile userProfile) => new()
         {

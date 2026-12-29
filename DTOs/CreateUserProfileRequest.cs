@@ -25,7 +25,7 @@ namespace FitPlanner.Api.DTOs
         [EnumDataType(typeof(ActivityLevel), ErrorMessage = "Activity level is invalid.")]
         public ActivityLevel ActivityLevel { get; set; }
 
-        [Range(typeof(decimal), "0.01", "99.99", ErrorMessage = "Body fat percentage must be greater than 0 and less than 100.")]
+        [Range(typeof(decimal), "0.01", "99.99", ParseLimitsInInvariantCulture = true, ErrorMessage = "Body fat percentage must be greater than 0 and less than 100.")]
         [MaxDecimalPlaces(2, ErrorMessage = "Body fat percentage cannot have more than 2 decimal places.")]
         public decimal? BodyFatPercentage { get; set; }
     }

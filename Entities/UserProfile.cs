@@ -8,6 +8,10 @@ namespace FitPlanner.Api.Entities
         [Key]
         public Guid Id { get; set; }
 
+        // Null only for profiles created before accounts existed; the API never exposes those.
+        public Guid? ApplicationUserId { get; set; }
+        public ApplicationUser? ApplicationUser { get; set; }
+
         [Required]
         [MaxLength(100)]
         public string DisplayName { get; set; } = string.Empty;
